@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from "react";
 import { engine } from "./game";
 
-export type SoundName = "move" | "capture" | "check" | "promote" | "win" | "lose" | "draw";
+export type SoundName = "move" | "capture" | "check" | "promote" | "win" | "lose" | "draw" | "ghost" | "reveal" | "called" | "fooled";
 
 const STORAGE_KEY = `${engine.variant.id}:muted`;
 let muted = readMuted();
@@ -89,6 +89,28 @@ function note(ctx: AudioContext, at: number, frequency: number, duration: number
   osc.stop(at + duration + 0.02);
 }
 
+// A breathy, wavering tone: the sound of a half-remembered move.
+function whisper(ctx: AudioContext, at: number, from: number, to: number, duration: number, gain: number) {
+  const osc = ctx.createOscillator();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(from, at);
+  osc.frequency.exponentialRampToValueAtTime(to, at + duration);
+  const wobble = ctx.createOscillator();
+  wobble.frequency.value = 7;
+  const wobbleDepth = ctx.createGain();
+  wobbleDepth.gain.value = from * 0.025;
+  wobble.connect(wobbleDepth).connect(osc.frequency);
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0.0001, at);
+  env.gain.exponentialRampToValueAtTime(gain, at + duration * 0.3);
+  env.gain.exponentialRampToValueAtTime(0.0001, at + duration);
+  osc.connect(env).connect(ctx.destination);
+  osc.start(at);
+  wobble.start(at);
+  osc.stop(at + duration + 0.02);
+  wobble.stop(at + duration + 0.02);
+}
+
 export function playSound(name: SoundName) {
   if (muted) return;
   let ctx: AudioContext | null = null;
@@ -112,6 +134,14 @@ export function playSound(name: SoundName) {
   if (name === "promote") [523, 784].forEach((f, i) => note(ctx, now + i * 0.09, f, 0.35, 0.07));
   if (name === "draw") [440, 440].forEach((f, i) => note(ctx, now + i * 0.2, f, 0.45, 0.06));
   if (name === "win") [392, 523, 659, 784].forEach((f, i) => note(ctx, now + i * 0.11, f, 0.5, 0.08));
+  if (name === "ghost") {
+    // Two overlapping whispers: "was it this... or that?"
+    whisper(ctx, now, 520, 470, 0.5, 0.035);
+    whisper(ctx, now + 0.18, 620, 560, 0.55, 0.03);
+  }
+  if (name === "reveal") [660, 880, 1320].forEach((f, i) => note(ctx, now + i * 0.06, f, 0.3, 0.035));
+  if (name === "called") [784, 988, 1175, 1568].forEach((f, i) => note(ctx, now + i * 0.07, f, 0.4, 0.055));
+  if (name === "fooled") whisper(ctx, now, 440, 180, 0.6, 0.06);
   if (name === "lose") [392, 330, 262].forEach((f, i) => note(ctx, now + i * 0.16, f, 0.55, 0.07));
 }
 

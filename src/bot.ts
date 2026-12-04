@@ -3,7 +3,7 @@
 // generateActions, makeMove, makeAction, outcome, evaluate), so it plays whatever the active
 // variant allows: changed movement, multi-step turns (same player to move again), extra actions
 // and new win conditions all work without touching this file.
-import type { Engine, GameState, Move, Player, TurnAction } from "./engine";
+import type { Engine, GameState, Move, MoveGenOptions, Player, TurnAction } from "./engine";
 
 export type BotLevel = "easy" | "medium" | "hard";
 
@@ -23,9 +23,9 @@ type LevelSettings = {
 };
 
 export const LEVEL_SETTINGS: Record<BotLevel, LevelSettings> = {
-  easy: { maxDepth: 1, timeLimitMs: 200, noise: 140, blunderChance: 0.25 },
-  medium: { maxDepth: 3, timeLimitMs: 600, noise: 30, blunderChance: 0.03 },
-  hard: { maxDepth: 12, timeLimitMs: 1200, noise: 0, blunderChance: 0 }
+  easy: { maxDepth: 1, timeLimitMs: 300, noise: 90, blunderChance: 0.15 },
+  medium: { maxDepth: 4, timeLimitMs: 800, noise: 20, blunderChance: 0.02 },
+  hard: { maxDepth: 12, timeLimitMs: 1600, noise: 0, blunderChance: 0 }
 };
 
 const WIN_SCORE = 100_000;
@@ -71,29 +71,71 @@ export function chooseBotMove(engine: Engine, realState: GameState, level: BotLe
   const forced = legalOr(variant.botChoice?.(realState, me, random, std) ?? null);
   if (forced) return forced;
 
-  // With hidden information the bot searches the position it believes in, never the truth.
-  const state = variant.botState ? variant.botState(realState, me, random, std) : realState;
-  const options = optionsOf(engine, state, engine.generateMoves(state), engine.generateActions(state)).filter((option) =>
-    realIds.has(option.id)
-  );
-  const randomReal = () => [...realIds][Math.floor(random() * realIds.size)];
-  if (options.length === 0) return randomReal();
-  if (options.length === 1) return options[0].id;
-
+  // With hidden information the bot searches the positions it believes in, never the truth:
+  // every world the variant offers (weighted), or the one botState guesses.
+  const worlds = variant.botWorlds
+    ? variant.botWorlds(realState, me, std).filter((world) => world.weight > 0)
+    : [{ state: variant.botState ? variant.botState(realState, me, random, std) : realState, weight: 1 }];
   const settings = LEVEL_SETTINGS[level];
-  if (random() < settings.blunderChance) return options[Math.floor(random() * options.length)].id;
-
-  const deadline = now() + (botOptions.timeLimitMs ?? settings.timeLimitMs);
+  const totalMs = botOptions.timeLimitMs ?? settings.timeLimitMs;
   const maxDepth = botOptions.maxDepth ?? settings.maxDepth;
+  const startedAt = now();
+  // Scores mixed across worlds or noised need every option's true score, not an alpha bound.
+  const exact = worlds.length > 1 || settings.noise > 0;
 
+  // Per option id: the weighted sum of its scores and the weight of the worlds it was legal in.
+  const combined = new Map<string, { sum: number; weight: number }>();
+  let blunderPool: string[] = [];
+  worlds.forEach((world, index) => {
+    const options = optionsOf(engine, world.state, engine.generateMoves(world.state, SEARCH), engine.generateActions(world.state)).filter(
+      (option) => realIds.has(option.id)
+    );
+    if (index === 0) blunderPool = options.map((option) => option.id);
+    if (options.length === 0) return;
+    // Each world gets an equal share of the clock.
+    const deadline = startedAt + (totalMs * (index + 1)) / worlds.length;
+    const scores = options.length === 1 ? [{ id: options[0].id, score: 0 }] : searchRoot(engine, world.state, options, me, maxDepth, deadline, now, exact);
+    for (const { id, score } of scores) {
+      const entry = combined.get(id) ?? { sum: 0, weight: 0 };
+      entry.sum += score * world.weight;
+      entry.weight += world.weight;
+      combined.set(id, entry);
+    }
+  });
+
+  const randomReal = () => [...realIds][Math.floor(random() * realIds.size)];
+  if (combined.size === 0) return randomReal();
+  if (combined.size === 1) return [...combined.keys()][0];
+  if (random() < settings.blunderChance && blunderPool.length) return blunderPool[Math.floor(random() * blunderPool.length)];
+
+  return [...combined.entries()]
+    .map(([id, { sum, weight }]) => ({ id, score: sum / weight + (settings.noise > 0 ? (random() * 2 - 1) * settings.noise : 0) }))
+    .sort((a, b) => b.score - a.score)[0].id;
+}
+
+const SEARCH: MoveGenOptions = { search: true };
+
+// Iterative deepening over the root options of one position; returns every option's score from
+// the deepest pass the clock allowed.
+function searchRoot(
+  engine: Engine,
+  state: GameState,
+  options: Option[],
+  me: Player,
+  maxDepth: number,
+  deadline: number,
+  now: () => number,
+  exact: boolean
+): { id: string; score: number }[] {
   type Root = { option: Option; next: GameState; fixed: number | null; score: number };
   let root: Root[] = options.map((option) => {
     const next = play(engine, state, option);
     // Wins and draws one move away are scored exactly (including repetition, via positionCounts
     // carried over from the real game).
-    const result = engine.outcome(withCount(engine, state, next));
+    const counted = withCount(engine, state, next);
+    const result = engine.outcome(counted, { moves: engine.generateMoves(counted, SEARCH), actions: engine.generateActions(counted) });
     const fixed = result ? (result.winner === null ? 0 : result.winner === me ? WIN_SCORE - 1 : -(WIN_SCORE - 1)) : null;
-    return { option, next, fixed, score: 0 };
+    return { option, next, fixed, score: fixed ?? 0 };
   });
 
   for (let depth = 1; depth <= maxDepth; depth += 1) {
@@ -101,8 +143,7 @@ export function chooseBotMove(engine: Engine, realState: GameState, level: BotLe
     const scored: Root[] = [];
     let alpha = -Infinity;
     for (const entry of root) {
-      // Weaker levels add noise to every score, so each move needs a true score, not a bound.
-      const window = settings.noise > 0 ? -Infinity : alpha;
+      const window = exact ? -Infinity : alpha;
       // A multi-step turn leaves the same side to move: no sign flip.
       const score =
         entry.fixed ??
@@ -119,13 +160,7 @@ export function chooseBotMove(engine: Engine, realState: GameState, level: BotLe
     root = scored.sort((a, b) => b.score - a.score);
     if (Math.abs(root[0].score) >= WIN_SCORE - 100) break;
   }
-
-  if (settings.noise > 0) {
-    root = root
-      .map((entry) => ({ ...entry, score: entry.score + (random() * 2 - 1) * settings.noise }))
-      .sort((a, b) => b.score - a.score);
-  }
-  return root[0].option.id;
+  return root.map((entry) => ({ id: entry.option.id, score: entry.score }));
 }
 
 // The child's repetition count, so draws by repetition are seen at the root.
@@ -156,7 +191,7 @@ class Search {
     const engine = this.engine;
     const player = state.currentPlayer;
 
-    const moves = engine.generateMoves(state);
+    const moves = engine.generateMoves(state, SEARCH);
     const actions = engine.generateActions(state);
     const result = engine.outcome(state, { moves, actions });
     if (result) return result.winner === null ? 0 : result.winner === player ? WIN_SCORE - ply : -WIN_SCORE + ply;
@@ -167,12 +202,14 @@ class Search {
     if (depth <= 0) return this.quiesce(state, alpha, beta, 0);
 
     const children = orderChildren(engine, state, optionsOf(engine, state, moves, actions), depth >= 2);
+    // A forced step that keeps the same side to move (a decoy collapsed for search) costs no depth.
+    const forcedStep = children.length === 1 && ply < this.maxPly;
     let best = -Infinity;
     for (const child of children) {
       const next = child.next ?? play(engine, state, child.option);
       const score =
         next.currentPlayer === player
-          ? this.negamax(next, depth - 1, alpha, beta, ply + 1)
+          ? this.negamax(next, forcedStep ? depth : depth - 1, alpha, beta, ply + 1)
           : -this.negamax(next, depth - 1, -beta, -alpha, ply + 1);
       if (this.timedOut) return 0;
       if (score > best) best = score;

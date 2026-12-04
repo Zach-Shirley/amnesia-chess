@@ -3,6 +3,7 @@
 // info panel). Leave a field out to get nothing.
 import type { ReactNode } from "react";
 import type { GameState, Piece, Player, PlayerView, Square } from "../engine";
+import { CallItPanel } from "./amnesiaUi";
 
 export type VariantUi = {
   // A small marker drawn over a piece (e.g. a cooldown number).
@@ -13,4 +14,7 @@ export type VariantUi = {
   panel?: (state: GameState, view: PlayerView, viewer: Player | null) => ReactNode;
 };
 
-export const VARIANT_UI: VariantUi = {};
+export const VARIANT_UI: VariantUi = {
+  // Amnesia Chess: guess which ghost is real, for a running score.
+  panel: (state, _view, viewer) => <CallItPanel state={state} viewer={viewer} />
+};

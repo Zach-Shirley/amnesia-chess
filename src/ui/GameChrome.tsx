@@ -121,7 +121,8 @@ export function MoveList({ moveLog }: { moveLog: MoveLogEntry[] }) {
     <section className="moves-section" aria-labelledby="moves-title">
       <div className="moves-heading">
         <h2 id="moves-title">Moves</h2>
-        <span>{moveLog.length}</span>
+        {/* Full turns, not log entries: a turn here holds a real move and a decoy. */}
+        <span>{latest ? `Turn ${latest.turn}` : ""}</span>
       </div>
       <ol className="move-list" ref={listRef}>
         {moveLog.length === 0 ? (

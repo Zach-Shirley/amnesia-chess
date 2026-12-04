@@ -120,3 +120,136 @@
     animation-duration: 0.01s;
   }
 }
+
+/* Phones: squares are ~40px, so labels shrink into the corners and ghosts get a little more
+   opaque, keeping the piece underneath readable. */
+@media (max-width: 560px) {
+  .ghost-label,
+  .ghost-origin-label {
+    top: 1%;
+    right: 2%;
+    min-width: 1.2em;
+    padding: 0 0.28em;
+    font-size: 8.5px;
+    line-height: 1.35;
+  }
+  .ghost-origin-label {
+    top: auto;
+    bottom: 1%;
+  }
+  .ghost-piece.ghost-stacked .ghost-label {
+    right: auto;
+    left: 2%;
+  }
+  .ghost-piece img {
+    opacity: 0.6;
+  }
+}
+
+/* "Call it": guess which ghost is real. */
+.variant-panel:empty {
+  display: none;
+}
+
+.call-it {
+  display: grid;
+  gap: 8px;
+}
+
+.call-it-title {
+  margin: 0;
+  font: 700 0.78rem / 1.3 var(--font-display);
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+
+.call-it-ask {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.call-it-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.call-it-button {
+  min-width: 44px;
+  min-height: 44px;
+  font: 800 1rem / 1 var(--font-display);
+  color: #04131d;
+  cursor: pointer;
+  border: 2px solid transparent;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--ghost) 55%, var(--ink-3));
+  box-shadow: 0 0 0 0 var(--ghost-glow);
+  transition: transform 120ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+
+.call-it-button:hover {
+  background: var(--ghost);
+}
+
+.call-it-button:active {
+  transform: scale(0.94);
+}
+
+.call-it-button.picked {
+  background: var(--ghost);
+  border-color: #fff;
+  box-shadow: 0 0 16px 2px var(--ghost-glow);
+}
+
+.call-it-hint,
+.call-it-score {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-mute);
+}
+
+.call-it-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 700;
+  animation: call-it-pop 420ms cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.call-it.is-right .call-it-result {
+  color: #8ef0b0;
+}
+
+.call-it.is-wrong .call-it-result {
+  color: #ff9f9f;
+}
+
+.call-it-streak {
+  padding: 2px 8px;
+  font: 700 0.72rem / 1.4 var(--font-display);
+  color: #062414;
+  border-radius: var(--r-pill);
+  background: #8ef0b0;
+  box-shadow: 0 0 12px rgba(142, 240, 176, 0.6);
+}
+
+@keyframes call-it-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.85) translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .call-it-result {
+    animation: none;
+  }
+}

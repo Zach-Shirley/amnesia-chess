@@ -37,7 +37,8 @@ export type MoveSketch = {
   player: Player;
   promotion?: PieceKind;
   rook?: { from: Square; to: Square };
-  // Standard notation as seen from the position before the move ("Nf3", "O-O").
+  // Standard notation as seen from the position before the move ("Nf3", "O-O"). Filled in
+  // lazily by `named` (computing it on every move would slow the bot's search).
   san: string;
 };
 // The position before the real move: enough to offer decoys and to rebuild what the opponent saw.
@@ -78,16 +79,12 @@ function beforeState(state: GameState<AmnesiaExtra>, before: Before, player: Pla
   return { ...state, board: before.board, castling: before.castling, enPassant: before.enPassant, currentPlayer: player };
 }
 
-// A small deterministic hash so the A/B order is random-looking but replays identically.
-function coin(seed: string): boolean {
-  let h = 2166136261;
-  for (let i = 0; i < seed.length; i += 1) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
-  h ^= h >>> 15;
-  h = Math.imul(h, 2246822507);
-  h ^= h >>> 13;
-  h = Math.imul(h, 3266489909);
-  h ^= h >>> 16;
-  return ((h >>> 7) & 1) === 1;
+// A fair coin for the A/B order. It must be truly random: a hash of the moves would let anyone
+// who reads this (public) source test both "which is real" hypotheses against the labels shown.
+function coin(): boolean {
+  const c = globalThis.crypto;
+  if (c?.getRandomValues) return (c.getRandomValues(new Uint8Array(1))[0] & 1) === 1;
+  return Math.random() < 0.5;
 }
 
 export function decoyOptions(state: GameState<AmnesiaExtra>, std: StdRules): Move[] {
@@ -103,6 +100,43 @@ export function decoyOptions(state: GameState<AmnesiaExtra>, std: StdRules): Mov
     .map((move) => ({ ...move, id: DECOY + move.id, tag: "decoy" }));
 }
 
+// Is any decoy possible? Like decoyOptions(...).length > 0, but stops at the first one.
+function hasDecoy(state: GameState<AmnesiaExtra>, std: StdRules): boolean {
+  const pending = state.extra.pending!;
+  const realKey = moveKey(pending.real);
+  const start = beforeState(state, pending.before, state.currentPlayer);
+  return std
+    .pseudoLegalMoves(start, start.currentPlayer)
+    .some((move) => moveKey(move) !== realKey && std.isLegal(start, move) && !std.isInCheck(std.applyBoardMove(start, move), opponentOf(move.player)));
+}
+
+// The bot's search only needs to know that a decoy step happens, not which decoy: every decoy
+// leaves the board the same. One stand-in move keeps the search from branching on them.
+function searchDecoy(state: GameState<AmnesiaExtra>): Move[] {
+  const real = state.extra.pending!.real;
+  return [{ id: `${DECOY}search`, pieceId: "", pieceKind: real.pieceKind, player: real.player, from: real.from, to: real.to, captures: [], tag: "decoy" }];
+}
+
+// A quick tactical score for `me`: the static evaluation after the side to move has resolved
+// any captures that win material. Catches hanging pieces that a plain static score misses.
+export function tacticalEval(state: GameState, me: Player, std: StdRules, depth = 4): number {
+  const side = state.currentPlayer;
+  const quiesce = (s: GameState, alpha: number, beta: number, left: number): number => {
+    const standPat = std.evaluate(s, s.currentPlayer);
+    if (standPat >= beta || left === 0) return standPat;
+    let best = Math.max(alpha, standPat);
+    for (const move of std.legalMoves(s, s.currentPlayer, { tacticalOnly: true })) {
+      if (!move.captures.length && !move.promotion) continue;
+      const score = -quiesce(std.applyBoardMove(s, move), -beta, -best, left - 1);
+      if (score > best) best = score;
+      if (best >= beta) break;
+    }
+    return best;
+  };
+  const forSide = quiesce(state, -Infinity, Infinity, depth);
+  return side === me ? forSide : -forSide;
+}
+
 // The two worlds the opponent of `pair.by` believes in: the real move played, or the decoy.
 export function worlds(state: GameState<AmnesiaExtra>, pair: HiddenPair, std: StdRules): GameState<AmnesiaExtra>[] {
   const start = beforeState(state, pair.before, pair.by);
@@ -113,14 +147,33 @@ export function worlds(state: GameState<AmnesiaExtra>, pair: HiddenPair, std: St
   });
 }
 
-function sanOf(std: StdRules, move: Move, legal: Move[]): string {
-  return std.san({ ...move, id: move.id.replace(DECOY, "") }, legal.map((m) => ({ ...m, id: m.id.replace(DECOY, "") })));
+// `m` with its notation, worked out from the position it was played from.
+export function named(std: StdRules, before: Before, m: MoveSketch): MoveSketch {
+  if (m.san) return m;
+  const start = { board: before.board, castling: before.castling, enPassant: before.enPassant, currentPlayer: m.player } as GameState;
+  const legal = std.legalMoves(start);
+  const move = legal.find((candidate) => moveKey(candidate) === moveKey(m));
+  return { ...m, san: move ? std.san(move, legal) : "?" };
+}
+
+// A pair with both moves named.
+function namedPair(std: StdRules, pair: HiddenPair): HiddenPair {
+  return { ...pair, real: named(std, pair.before, pair.real), decoy: named(std, pair.before, pair.decoy) };
 }
 
 function asGhosts(m: MoveSketch, label: string, style?: string): Ghost[] {
   const ghosts: Ghost[] = [{ piece: { player: m.player, kind: m.promotion ?? m.pieceKind }, from: m.from, to: m.to, label }];
   if (m.rook) ghosts.push({ piece: { player: m.player, kind: "rook" }, from: m.rook.from, to: m.rook.to, label });
   return style ? ghosts.map((g) => ({ ...g, style })) : ghosts;
+}
+
+// How likely ghost A is real, from `me`'s side: the move that leaves `by` better off after
+// captures settle is the likelier one, but never certain.
+function believeA(worldA: GameState, worldB: GameState, me: Player, by: Player, std: StdRules): number {
+  const scoreA = tacticalEval({ ...worldA, currentPlayer: me }, by, std);
+  const scoreB = tacticalEval({ ...worldB, currentPlayer: me }, by, std);
+  const p = 1 / (1 + Math.exp(-(scoreA - scoreB) / 120));
+  return Math.min(0.92, Math.max(0.08, p));
 }
 
 const decoyLabel = (pair: HiddenPair) => (pair.realLabel === "A" ? "B" : "A");
@@ -132,6 +185,7 @@ function revealGhosts(pair: HiddenPair): Ghost[] {
   return pair.realLabel === "A" ? [...real, ...fake] : [...fake, ...real];
 }
 
+// Expects a named pair (see namedPair).
 export function revealText(pair: HiddenPair) {
   return `${playerName(pair.by)}'s earlier move was ${pair.realLabel}: ${pair.real.san}. ${decoyLabel(pair)} (${pair.decoy.san}) was the decoy.`;
 }
@@ -168,6 +222,10 @@ export const amnesiaChess = defineVariant<AmnesiaExtra>({
       text: "You may try any move that would be legal if either ghost were real. If it is not legal in the real position it is rejected and you try again. That tells you something, too."
     },
     {
+      title: "Call it",
+      text: "Optional: before your move, tap A or B to guess which ghost is real. The reveal tells you if you called it, and your hit rate and streak build up through the game."
+    },
+    {
       title: "You never forget a check",
       text: "A real move that gives check or checkmate is shown at once, with no decoy. Stalemate and draws are judged on the real board. If no decoy is possible the move is shown openly."
     }
@@ -178,7 +236,7 @@ export const amnesiaChess = defineVariant<AmnesiaExtra>({
   initExtra: () => ({ phase: "move", pending: null, hidden: null, reveal: { white: null, black: null }, openReason: { white: null, black: null } }),
 
   legalMoves(state, std, options) {
-    if (state.extra.phase === "decoy") return options.tacticalOnly ? [] : decoyOptions(state, std);
+    if (state.extra.phase === "decoy") return options.tacticalOnly ? [] : options.search ? searchDecoy(state) : decoyOptions(state, std);
     return std.legalMoves(state, state.currentPlayer, options);
   },
 
@@ -190,9 +248,8 @@ export const amnesiaChess = defineVariant<AmnesiaExtra>({
       // The decoy never touches the board. Hand the turn over; the opponent's older pair now
       // resolves for the mover.
       const pending = extra.pending!;
-      const before = beforeState(state, pending.before, mover);
-      const decoy = sketch(move, sanOf(std, move, std.legalMoves(before)));
-      const realLabel = coin(`${state.ply}:${moveKey(pending.real)}:${moveKey(decoy)}`) ? "A" : "B";
+      const decoy = sketch(move, "");
+      const realLabel = coin() ? "A" : "B";
       return {
         ...state,
         currentPlayer: enemy,
@@ -212,8 +269,7 @@ export const amnesiaChess = defineVariant<AmnesiaExtra>({
     // older reveal is stale.
     const reveal = { [mover]: resolved, [enemy]: null } as Record<Player, HiddenPair | null>;
     const openReason = { ...extra.openReason, [mover]: null };
-    const legalBefore = std.legalMoves(state);
-    const real = sketch(move, sanOf(std, move, legalBefore));
+    const real = sketch(move, "");
     const next = std.applyBoardMove(state, move);
     const before: Before = { board: state.board, castling: state.castling, enPassant: state.enPassant };
     const open = (reason: "check" | "forced"): GameState<AmnesiaExtra> => ({
@@ -228,7 +284,7 @@ export const amnesiaChess = defineVariant<AmnesiaExtra>({
       extra: { phase: "decoy", pending: { real, before }, hidden: null, reveal, openReason }
     };
     // No decoy possible: the move is simply revealed.
-    if (decoyOptions(decoyStep, std).length === 0) return open("forced");
+    if (!hasDecoy(decoyStep, std)) return open("forced");
     return decoyStep;
   },
 
@@ -248,12 +304,13 @@ export const amnesiaChess = defineVariant<AmnesiaExtra>({
       return { ...full, moveLog, notice: over ? "Game over. The log now shows every real move and, in brackets, every decoy." : full.notice };
     }
 
-    const reveal = extra.reveal[viewer];
+    const rawReveal = extra.reveal[viewer];
+    const reveal = rawReveal ? namedPair(std, rawReveal) : null;
     const revealNote = reveal ? revealText(reveal) : null;
 
     // The mover choosing a decoy: the position before the real move, with the real move as a ghost.
     if (extra.phase === "decoy" && extra.pending && viewer === state.currentPlayer) {
-      const real = extra.pending.real;
+      const real = named(std, extra.pending.before, extra.pending.real);
       return {
         ...full,
         board: extra.pending.before.board,
@@ -278,7 +335,7 @@ export const amnesiaChess = defineVariant<AmnesiaExtra>({
       };
     }
 
-    const pair = extra.hidden && extra.hidden.by !== viewer ? extra.hidden : null;
+    const pair = extra.hidden && extra.hidden.by !== viewer ? namedPair(std, extra.hidden) : null;
     if (!pair) {
       const reason = extra.openReason[viewer];
       const opponent = opponentOf(viewer);
@@ -333,33 +390,54 @@ export const amnesiaChess = defineVariant<AmnesiaExtra>({
     return view;
   },
 
-  // The bot never peeks: it guesses which ghost is real, leaning towards the stronger-looking
-  // move for the opponent, and searches that world.
+  // The bot never peeks. When the opponent's newest move is uncertain it searches both worlds,
+  // weighted by how likely each ghost is to be real: a move that looks stronger for the
+  // opponent (after captures settle) is more likely real. Weights are computed in A/B label
+  // order, so they cannot depend on which ghost is actually real.
+  botWorlds(state, me, std) {
+    const pair = state.extra.hidden;
+    if (!pair || pair.by === me) return [{ state, weight: 1 }];
+    const [realWorld, decoyWorld] = worlds(state, pair, std);
+    const [worldA, worldB] = pair.realLabel === "A" ? [realWorld, decoyWorld] : [decoyWorld, realWorld];
+    const pA = believeA(worldA, worldB, me, pair.by, std);
+    return [
+      { state: { ...worldA, currentPlayer: me, extra: state.extra }, weight: pA },
+      { state: { ...worldB, currentPlayer: me, extra: state.extra }, weight: 1 - pA }
+    ];
+  },
+
+  // A single guessed world, for callers that want one position (sampled from the same belief).
   botState(state, me, random, std) {
     const pair = state.extra.hidden;
     if (!pair || pair.by === me) return state;
     const [realWorld, decoyWorld] = worlds(state, pair, std);
-    // Order by label so the guess cannot depend on which one is actually real.
     const [worldA, worldB] = pair.realLabel === "A" ? [realWorld, decoyWorld] : [decoyWorld, realWorld];
-    const scoreA = std.evaluate({ ...worldA, currentPlayer: me }, pair.by);
-    const scoreB = std.evaluate({ ...worldB, currentPlayer: me }, pair.by);
-    const pA = 1 / (1 + Math.exp(-(scoreA - scoreB) / 150));
-    const guess = random() < pA ? worldA : worldB;
+    const guess = random() < believeA(worldA, worldB, me, pair.by, std) ? worldA : worldB;
     return { ...guess, currentPlayer: me, extra: state.extra };
   },
 
-  // Decoys: pick a plausible one (close to the real move in static evaluation) so it is not
-  // obviously fake.
+  // Decoys: the bot picks one that would fool a careful player. It must look about as good as
+  // the real move once captures settle (no hanging-piece decoys that give the game away), and it
+  // is as likely to look a little better as a little worse, so "the stronger ghost is real" is
+  // no better than a coin flip against it.
   botChoice(state, me, random, std) {
     if (state.extra.phase !== "decoy" || !state.extra.pending) return null;
     const options = decoyOptions(state, std);
     if (!options.length) return null;
     const start = beforeState(state, state.extra.pending.before, me);
-    const realScore = std.evaluate(state, me);
-    const scored = options.map((move) => ({ move, gap: Math.abs(std.evaluate(std.applyBoardMove(start, { ...move, id: move.id.replace(DECOY, "") }), me) - realScore) }));
-    scored.sort((x, y) => x.gap - y.gap);
-    const close = scored.filter((entry) => entry.gap <= 120);
-    const pool = close.length >= 2 ? close : scored.slice(0, Math.min(4, scored.length));
-    return pool[Math.floor(random() * pool.length)].move.id;
+    const enemy = opponentOf(me);
+    const realScore = tacticalEval({ ...state, currentPlayer: enemy }, me, std);
+    const scored = options.map((move) => {
+      const after = std.applyBoardMove(start, { ...move, id: move.id.replace(DECOY, "") });
+      return { move, gap: tacticalEval({ ...after, currentPlayer: enemy }, me, std) - realScore };
+    });
+    scored.sort((x, y) => Math.abs(x.gap) - Math.abs(y.gap));
+    const close = scored.filter((entry) => Math.abs(entry.gap) <= 60);
+    const pool = close.length >= 3 ? close : scored.slice(0, Math.min(3, scored.length));
+    // Balance the pool: an even chance of a decoy that looks better or worse than the real move.
+    const better = pool.filter((entry) => entry.gap > 0);
+    const worse = pool.filter((entry) => entry.gap <= 0);
+    const side = better.length && worse.length ? (random() < 0.5 ? better : worse) : pool;
+    return side[Math.floor(random() * side.length)].move.id;
   }
 });

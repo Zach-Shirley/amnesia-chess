@@ -147,7 +147,7 @@ describe("bot", () => {
     ]) {
       const started = performance.now();
       chooseBotAction(fromFen(fen), "hard");
-      expect(performance.now() - started).toBeLessThan(1300);
+      expect(performance.now() - started).toBeLessThan(1900);
     }
   });
 });

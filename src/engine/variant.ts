@@ -147,6 +147,9 @@ export type Variant<X = any> = {
   // With hidden information the bot must not search the true state. Return the position the bot
   // believes in (a guess consistent with what `me` can see). Default: the true state.
   botState?(state: GameState<X>, me: Player, random: () => number, std: StdRules): GameState<X>;
+  // Stronger alternative to botState: every position `me` considers possible, with a belief
+  // weight. The bot searches each one and plays the move with the best weighted score.
+  botWorlds?(state: GameState<X>, me: Player, std: StdRules): { state: GameState<X>; weight: number }[];
   // Take over the bot's choice for a position (e.g. picking a decoy). Return a legal move or
   // action id, or null to let the search decide.
   botChoice?(state: GameState<X>, me: Player, random: () => number, std: StdRules): string | null;

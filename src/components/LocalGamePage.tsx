@@ -287,7 +287,7 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
           />
 
           {view.notice && coverFor === null ? <p className="view-notice">{view.notice}</p> : null}
-          {variantPanel ? <div className="variant-panel">{variantPanel}</div> : null}
+          {variantPanel && coverFor === null ? <div className="variant-panel">{variantPanel}</div> : null}
 
           <MoveList moveLog={coverFor ? [] : view.moveLog} />
 

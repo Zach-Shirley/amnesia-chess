@@ -4,7 +4,11 @@ Chess where you forget your opponent's last move. Every turn, each player makes 
 
 **Live:** https://amnesia-chess.vercel.app
 
-**Status:** Playable v1.0 (2026-12-03). Full rules, a bot that plays from the same limited memory you have, and pass-and-play with a hand-over screen.
+**Status:** v1.1 (2026-12-03). Full rules, a bot that plays from the same limited memory you have, pass-and-play with a hand-over screen, phone layout, and "Call it" guessing with sound.
+
+![A turn: real move, decoy, the bot's two ghosts, a guess and the reveal](docs/screenshots/hero.gif)
+
+**In short:** move, then fake a move. Your opponent sees both and has to play on not knowing which one happened. Next turn the truth comes out. Checks are always shown.
 
 ![Home screen](docs/screenshots/home.webp)
 
@@ -23,6 +27,8 @@ Chess where you forget your opponent's last move. Every turn, each player makes 
 
 When the game ends, the move list reveals every real move and, in brackets, every decoy.
 
+**Call it (optional):** before your move, tap **A** or **B** to guess which ghost is real. At the reveal you hear whether you called it, and the panel keeps your hit rate and best streak.
+
 Modes: **Play a Bot** (Easy, Medium, Hard, as either colour) or **Pass & Play** on one device. Pass & Play covers the board between turns, so each player's real choice stays hidden.
 
 ## Rule decisions
@@ -38,7 +44,15 @@ The source video is 25 seconds long, so several details were decided here. Each 
 
 ## The bot
 
-The bot never reads the real board when it doesn't own the information. When your newest move is uncertain, it guesses which ghost is real, leaning towards the move that looks stronger for you, and then searches that world. Its decoys are plausible ones, close in evaluation to its real move, so they are not obviously fake. Because an illegal attempt costs nothing under these rules, the bot only considers moves that are legal in the real position. That is the same information a human gets by trying moves.
+The bot never reads the real board when it doesn't own the information.
+
+- **Both worlds.** When your newest move is uncertain, it searches both worlds and plays the move with the best weighted score. The weight leans towards the ghost that looks stronger for you once captures settle, capped at 92%. A move that would be a disaster if it guessed wrong gets marked down.
+- **Decoys that fool.** Its decoy must look about as good as its real move after captures settle, within 0.6 pawns where enough candidates exist. So it never makes a decoy that obviously hangs a piece. It is equally likely to look a bit better or a bit worse, so "the stronger ghost is real" is a coin flip against it.
+- **Fair coin.** The A/B label is a true random coin. An earlier version hashed the moves, and anyone reading this public source could have used that to identify the real move half the time.
+- **Same rejections as you.** An illegal attempt costs nothing, so the bot only considers moves that are legal in the real position. That is the same information a human gets by trying moves.
+- **Faster search.** Its search treats a decoy step as one forced step that costs no depth, because no decoy changes the board. Together with lazily computed move names, this made each searched move over 30 times cheaper to play. At equal time, the new Hard bot scored 7.5/8 against v1.0's Hard bot.
+
+Levels: Easy searches 1 move with noise and occasional blunders, Medium 4 moves, and Hard as deep as 1.6 seconds allows.
 
 ## Run it locally
 
@@ -62,18 +76,20 @@ The game was copied from the Foundry [chess starter](https://github.com/Zach-Shi
 
 ## Verification
 
-- **Automated (`npm test`, 121 tests):** the starter's perft, rules and bot suites, plus 17 Amnesia tests:
+- **Automated (`npm test`, 124 tests):** the starter's perft, rules and bot suites, plus 20 Amnesia tests:
   - Decoy legality: decoys come from the position before the real move. The real move and checking moves are excluded. Same piece, captures, castling and other promotion pieces are allowed. A decoy never changes the board. A forced move is shown openly.
   - Resolution timing: the opponent sees the pre-move board plus two ghosts and a masked log. The older pair resolves exactly when the opponent commits. A reveal belongs to the player who learned it and clears afterwards. The A/B order varies.
   - Checks: a checking move skips the decoy and is shown with the check highlight. Mate ends the game and reveals every decoy.
   - Playing from memory: moves legal in either world are offered, and the engine rejects the ones illegal in the true position, en passant included. A move legal in only one world carries the deduction its rejection proves.
-  - Bot: its belief is the same whichever ghost is actually real. Bot-vs-bot games stay legal and plain JSON. It picks a decoy in the decoy step.
+  - A/B labels are a fair random coin, varying even for the same pair of moves.
+  - Bot: its belief and world weights are the same whichever ghost is actually real. Its search collapses the decoy step to one move. Its decoys stay within 0.6 pawns of its real move after captures. Bot-vs-bot games stay legal and plain JSON.
 - **Browser:** the starter's `npm run e2e` played a full UI game (random clicks against the Hard bot, 140 plies) with no console errors. A Claude Sonnet browser tester played the live site and beat the Easy bot by checkmate in 25 turns.
   - Every turn went real move then decoy. The bot's A/B ghosts, the reveals and the masked "A or B" log entry all worked.
   - It tried five risky moves that were legal only under one ghost: rejections and acceptances both behaved correctly.
   - Ten checks were shown openly with no decoy, and the "no possible decoy" case and promotion both worked.
   - Pass & Play showed the hand-over cover each turn, the flipped board with only ghosts, and disabled undo.
   - There were no console errors. The deduction hint above came from its feedback.
+- **Phone width:** `node scripts/mobile-check.mjs <url> <outDir>` taps through turns at 375×812 with touch emulation, using "Call it" each turn. It had no console errors, and the screenshots were checked by eye.
 - **Not tested:** real phones and tablets, installing the app on iOS.
 
 ## Known limitations
@@ -81,7 +97,7 @@ The game was copied from the Foundry [chess starter](https://github.com/Zach-Shi
 - No online play yet. The engine is ready for it: `view(state, seat)` is exactly what a server would send each player.
 - No clocks and no "strict mode" penalty for illegal attempts (the spec lists one as optional).
 - No PGN export. The full real-and-decoy record is shown in the move list at game end.
-- The bot's decoys are chosen by static evaluation, not by modelling what you will believe.
+- The bot's decoys look plausible but are not chosen to set traps: it does not model which reply your belief would lead you to.
 
 ## Story
 

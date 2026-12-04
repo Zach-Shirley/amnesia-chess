@@ -153,4 +153,6 @@ export type LocatedPiece = { piece: Piece; square: Square };
 
 // Options for move generation. The bot's quiescence search asks for tactical moves only; the
 // engine also filters, so variants may ignore the flag.
-export type MoveGenOptions = { tacticalOnly?: boolean };
+// tacticalOnly: captures and promotions (quiescence). search: the bot's search is asking, so a
+// variant may collapse choices that cannot change the outcome (e.g. one stand-in decoy).
+export type MoveGenOptions = { tacticalOnly?: boolean; search?: boolean };

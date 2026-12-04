@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { chooseBotMove } from "../src/bot";
 import { createEngine, type GameState, type Move } from "../src/engine";
-import { amnesiaChess, DECOY, type AmnesiaExtra } from "../src/variant/amnesia";
+import { amnesiaChess, DECOY, named, tacticalEval, type AmnesiaExtra } from "../src/variant/amnesia";
 
 const engine = createEngine(amnesiaChess);
 type S = GameState<AmnesiaExtra>;
@@ -122,7 +122,7 @@ describe("resolution timing (one-turn delay)", () => {
   it("the older pair resolves when the opponent commits, the newest stays a blur", () => {
     let s = turn(engine.createInitialState() as S, "e2e4", "d2d4"); // W1
     s = turn(s, "g8f6", "b8c6"); // B1: black now knows e4 was real
-    expect(s.extra.reveal.black?.real.san).toBe("e4");
+    expect(named(engine.std, s.extra.reveal.black!.before, s.extra.reveal.black!.real).san).toBe("e4");
     let blackView = engine.view(s, "black");
     // Black sees the true board for White's first move...
     expect(pieceAt(blackView, "e4")?.kind).toBe("pawn");
@@ -162,12 +162,16 @@ describe("resolution timing (one-turn delay)", () => {
       ["e2e4", "d2d4"], ["g1f3", "b1c3"], ["c2c4", "f2f4"], ["d2d4", "e2e4"], ["b1c3", "g1f3"], ["a2a3", "h2h3"],
       ["e2e3", "d2d3"], ["c2c3", "f2f3"], ["g2g3", "b2b3"], ["h2h4", "a2a4"], ["g1h3", "b1a3"], ["d2d3", "e2e3"]
     ];
-    for (const [real, decoy] of openings) {
+    // The label is a fair random coin (not a hash of the moves), so even the same pair varies.
+    const trials = [...openings, ...openings, ...openings, ...openings, ...openings];
+    for (const [real, decoy] of trials) {
       const s = turn(engine.createInitialState() as S, real, decoy);
       if (s.extra.hidden!.realLabel === "A") realIsA += 1;
     }
-    expect(realIsA).toBeGreaterThan(0);
-    expect(realIsA).toBeLessThan(openings.length);
+    expect(realIsA).toBeGreaterThan(trials.length * 0.2);
+    expect(realIsA).toBeLessThan(trials.length * 0.8);
+    const same = new Set(Array.from({ length: 40 }, () => turn(engine.createInitialState() as S, "e2e4", "d2d4").extra.hidden!.realLabel));
+    expect(same.size).toBe(2);
   });
 });
 
@@ -261,6 +265,41 @@ describe("bot", () => {
       expect(JSON.parse(JSON.stringify(state))).toEqual(state);
     }
     expect(state.moveLog.some((e) => e.tag === "decoy")).toBe(true);
+  }, 30_000);
+
+  it("weighs both worlds, with weights that do not depend on which ghost is real", () => {
+    const a = turn(engine.createInitialState() as S, "e2e4", "d2d4");
+    const b = turn(engine.createInitialState() as S, "d2d4", "e2e4");
+    const label = (s: S, realLabel: "A" | "B"): S => ({ ...s, extra: { ...s.extra, hidden: { ...s.extra.hidden!, realLabel } } });
+    const wa = engine.variant.botWorlds!(label(a, "A"), "black", engine.std);
+    const wb = engine.variant.botWorlds!(label(b, "B"), "black", engine.std);
+    expect(wa.map((w) => w.weight)).toEqual(wb.map((w) => w.weight));
+    expect(wa.map((w) => w.state.board)).toEqual(wb.map((w) => w.state.board));
+    expect(wa).toHaveLength(2);
+    expect(wa[0].weight + wa[1].weight).toBeCloseTo(1);
+  });
+
+  it("collapses the decoy step to one stand-in move inside its search", () => {
+    const s1 = engine.apply(engine.createInitialState(), "e2e4") as S;
+    expect(engine.generateMoves(s1, { search: true })).toHaveLength(1);
+    expect(engine.generateMoves(s1).length).toBeGreaterThan(10);
+  });
+
+  it("picks decoys that look about as good as its real move (no hanging-piece giveaways)", () => {
+    // White's real move (Nf3) is quiet and safe. Several legal decoys would drop material (Bb5
+    // into ...cxb5, Qg4 into ...Bxg4), which would mark them as fake at a glance.
+    let s = engine.createInitialState() as S;
+    s = turn(s, "e2e4", "d2d4");
+    s = turn(s, "c7c6", "e7e5");
+    s = engine.apply(s, "g1f3") as S;
+    const start = { ...s, board: s.extra.pending!.before.board, castling: s.extra.pending!.before.castling, enPassant: s.extra.pending!.before.enPassant, currentPlayer: "white" as const };
+    const realScore = tacticalEval({ ...s, currentPlayer: "black" }, "white", engine.std);
+    for (let seed = 1; seed <= 15; seed += 1) {
+      const id = chooseBotMove(engine, s, "hard", { random: seeded(seed), timeLimitMs: 20 })!;
+      const move = engine.std.legalMoves(start).find((m) => m.id === id.replace(DECOY, ""))!;
+      const after = engine.std.applyBoardMove(start, move);
+      expect(Math.abs(tacticalEval({ ...after, currentPlayer: "black" }, "white", engine.std) - realScore)).toBeLessThanOrEqual(60);
+    }
   });
 
   it("picks a decoy in the decoy step", () => {
