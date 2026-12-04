@@ -1,0 +1,122 @@
+/* Amnesia Chess: distorted memory. */
+
+/* The piece that may or may not have moved: blurred and wobbling, as if half-remembered. */
+.memory-blur-square .piece .piece-art {
+  opacity: 0.55;
+  filter: blur(0.8px) saturate(0.5) drop-shadow(0 0 6px var(--ghost-glow));
+  animation: memory-wobble 1.8s ease-in-out infinite;
+}
+
+@keyframes memory-wobble {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+  25% {
+    transform: translateX(-2%) rotate(-1.5deg);
+  }
+  75% {
+    transform: translateX(2%) rotate(1.5deg);
+  }
+}
+
+/* Two possibilities on one square: the second one sits slightly offset. */
+.ghost-piece.ghost-stacked img {
+  translate: 12% 10%;
+  scale: 0.84;
+}
+
+.ghost-piece.ghost-stacked .ghost-label {
+  right: auto;
+  left: 8%;
+}
+
+/* Your own real move while you pick a decoy: warm, solid-ish, clearly "yours". */
+.ghost-piece.own-real img {
+  opacity: 0.7;
+  filter: drop-shadow(0 0 10px rgba(255, 196, 120, 0.75)) saturate(0.9);
+}
+
+.ghost-piece.own-real .ghost-label {
+  background: #ffc478;
+  box-shadow: 0 0 10px rgba(255, 196, 120, 0.7);
+}
+
+/* Reveal: the real move flashes and settles into the piece beneath it... */
+.ghost-piece.reveal-real img {
+  animation: reveal-solidify 1.6s ease-out forwards;
+}
+
+.ghost-piece.reveal-real .ghost-label {
+  background: #8ef0b0;
+  box-shadow: 0 0 12px rgba(142, 240, 176, 0.8);
+  animation: reveal-label 2.6s ease-out forwards;
+}
+
+/* ...and the decoy shimmers apart. */
+.ghost-piece.reveal-fake img {
+  animation: reveal-dissolve 1.8s ease-in forwards;
+}
+
+.ghost-piece.reveal-fake .ghost-label {
+  text-decoration: line-through;
+  background: #ff8f8f;
+  box-shadow: 0 0 10px rgba(255, 120, 120, 0.7);
+  animation: reveal-label 2.2s ease-out forwards;
+}
+
+@keyframes reveal-solidify {
+  0% {
+    opacity: 0.45;
+    transform: scale(1);
+    filter: drop-shadow(0 0 4px rgba(142, 240, 176, 0.6));
+  }
+  35% {
+    opacity: 0.95;
+    transform: scale(1.12);
+    filter: drop-shadow(0 0 18px rgba(142, 240, 176, 1));
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+    filter: drop-shadow(0 0 0 rgba(142, 240, 176, 0));
+  }
+}
+
+@keyframes reveal-dissolve {
+  0% {
+    opacity: 0.5;
+    transform: scale(1);
+    filter: blur(0) drop-shadow(0 0 8px var(--ghost-glow));
+  }
+  60% {
+    opacity: 0.25;
+    transform: scale(1.15) translateY(-6%);
+    filter: blur(3px) hue-rotate(60deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35) translateY(-14%);
+    filter: blur(8px);
+  }
+}
+
+@keyframes reveal-label {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .memory-blur-square .piece .piece-art {
+    animation: none;
+  }
+  .ghost-piece.reveal-real img,
+  .ghost-piece.reveal-fake img {
+    animation-duration: 0.01s;
+  }
+}

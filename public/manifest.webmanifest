@@ -1,0 +1,16 @@
+{
+  "name": "Amnesia Chess",
+  "short_name": "Amnesia",
+  "description": "Chess where you forget your opponent's last move. Every turn shows a real move and a decoy; you learn which was real one turn later. Play a bot or a friend on one screen.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0607",
+  "theme_color": "#0a0607",
+  "icons": [
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}
