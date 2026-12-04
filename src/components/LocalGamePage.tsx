@@ -126,7 +126,9 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
 
   function playMove(move: Move) {
     if (!play(move.id)) {
-      setRejected("That move is not legal in the real position. Try another.");
+      // A hidden-information variant may say what the rejection proves ("so A was not real").
+      const hint = move.tag?.startsWith("reject-hint:") ? ` ${move.tag.slice("reject-hint:".length)}` : "";
+      setRejected(`That move is not legal in the real position.${hint} Try another.`);
       setSelectedPieceId(null);
       setPromotion(null);
     }

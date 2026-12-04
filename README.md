@@ -18,7 +18,7 @@ Chess where you forget your opponent's last move. Every turn, each player makes 
 2. **Decoy.** Now pick a second move from the same position. It can be any legal move that is different from the real one and does not give check. The decoy never happens on the board.
 3. **Distorted memory.** Your opponent sees the board as it was before your move, with both moves drawn on top as ghosts labelled **A** and **B**. The order is random, so the label says nothing about which is real. The piece that might have moved wobbles in place.
 4. **One turn later.** After your opponent plays their next real move, your earlier move resolves for them: the real ghost flashes green and settles, and the decoy dissolves. So you always know everything except your opponent's newest move.
-5. **Playing from memory.** You can try any move that would be legal if either ghost were real. If it is illegal in the real position, it is rejected and you try again. That rejection tells you something too.
+5. **Playing from memory.** You can try any move that would be legal if either ghost were real. If it is illegal in the real position, it is rejected and you try again. When the move was only possible under one ghost, the game tells you what that proves ("So A was not real").
 6. **You never forget a check.** A real move that gives check or checkmate is shown at once, with no decoy. Stalemate and draws are judged on the real board. If no decoy is possible, the move is shown openly.
 
 When the game ends, the move list reveals every real move and, in brackets, every decoy.
@@ -66,9 +66,14 @@ The game was copied from the Foundry [chess starter](https://github.com/Zach-Shi
   - Decoy legality: decoys come from the position before the real move. The real move and checking moves are excluded. Same piece, captures, castling and other promotion pieces are allowed. A decoy never changes the board. A forced move is shown openly.
   - Resolution timing: the opponent sees the pre-move board plus two ghosts and a masked log. The older pair resolves exactly when the opponent commits. A reveal belongs to the player who learned it and clears afterwards. The A/B order varies.
   - Checks: a checking move skips the decoy and is shown with the check highlight. Mate ends the game and reveals every decoy.
-  - Playing from memory: moves legal in either world are offered, and the engine rejects the ones illegal in the true position, en passant included.
+  - Playing from memory: moves legal in either world are offered, and the engine rejects the ones illegal in the true position, en passant included. A move legal in only one world carries the deduction its rejection proves.
   - Bot: its belief is the same whichever ghost is actually real. Bot-vs-bot games stay legal and plain JSON. It picks a decoy in the decoy step.
-- **Browser:** the starter's `npm run e2e` played a full UI game (random clicks against the Hard bot, 140 plies) with no console errors. A Claude Sonnet browser tester played the live site; see the session report.
+- **Browser:** the starter's `npm run e2e` played a full UI game (random clicks against the Hard bot, 140 plies) with no console errors. A Claude Sonnet browser tester played the live site and beat the Easy bot by checkmate in 25 turns.
+  - Every turn went real move then decoy. The bot's A/B ghosts, the reveals and the masked "A or B" log entry all worked.
+  - It tried five risky moves that were legal only under one ghost: rejections and acceptances both behaved correctly.
+  - Ten checks were shown openly with no decoy, and the "no possible decoy" case and promotion both worked.
+  - Pass & Play showed the hand-over cover each turn, the flipped board with only ghosts, and disabled undo.
+  - There were no console errors. The deduction hint above came from its feedback.
 - **Not tested:** real phones and tablets, installing the app on iOS.
 
 ## Known limitations

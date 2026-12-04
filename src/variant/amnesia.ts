@@ -61,6 +61,8 @@ export type AmnesiaExtra = {
 };
 
 export const DECOY = "decoy:";
+// Move.tag prefix on offered moves: the text after it is what a rejection of that move proves.
+export const REJECT_HINT = "reject-hint:";
 
 const moveKey = (m: { from: Square; to: Square; promotion?: PieceKind }) =>
   `${m.from.row}${m.from.col}${m.to.row}${m.to.col}${m.promotion ?? ""}`;
@@ -305,10 +307,19 @@ export const amnesiaChess = defineVariant<AmnesiaExtra>({
       }
     }
     const masked = moveLog.map((entry, index) => (index === maskIndex ? { ...entry, notation: "A or B", captured: [], check: false } : entry));
-    // Offer every move that would be legal in either world; the engine rejects the rest.
+    // Offer every move that would be legal in either world; the engine rejects the rest. A move
+    // legal in only one world carries the deduction a rejection proves (shown by the UI).
+    const [realWorld, decoyWorld] = worlds(state, pair, std);
+    const byLabel = pair.realLabel === "A" ? { A: realWorld, B: decoyWorld } : { A: decoyWorld, B: realWorld };
+    const movesA = std.legalMoves({ ...byLabel.A, currentPlayer: viewer });
+    const movesB = std.legalMoves({ ...byLabel.B, currentPlayer: viewer });
+    const idsA = new Set(movesA.map((m) => m.id));
+    const idsB = new Set(movesB.map((m) => m.id));
     const offered = new Map<string, Move>();
-    for (const world of worlds(state, pair, std)) {
-      for (const move of std.legalMoves({ ...world, currentPlayer: viewer })) if (!offered.has(move.id)) offered.set(move.id, move);
+    for (const move of [...movesA, ...movesB]) {
+      if (offered.has(move.id)) continue;
+      const onlyIn = idsA.has(move.id) && !idsB.has(move.id) ? "A" : idsB.has(move.id) && !idsA.has(move.id) ? "B" : null;
+      offered.set(move.id, onlyIn ? { ...move, tag: `${REJECT_HINT}So ${onlyIn} was not real: ${playerName(pair.by)} played ${onlyIn === "A" ? "B" : "A"} (${onlyIn === "A" ? b.san : a.san}).` } : move);
     }
     const view: PlayerView = {
       board: pair.before.board,

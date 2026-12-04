@@ -213,6 +213,11 @@ describe("playing from memory", () => {
     fake = turn(fake, "a7a6", "d7d5");
     expect(engine.view(fake, "white").moves!.map((m) => m.id)).toContain("e4d5");
     expect(() => engine.apply(fake, "e4d5")).toThrow();
+    // e4xd5 is legal only in the d5 world, so its rejection proves the other ghost was real.
+    const hint = engine.view(fake, "white").moves!.find((m) => m.id === "e4d5")!.tag!;
+    expect(hint).toMatch(/was not real: Black played [AB] \(a6\)/);
+    // A move legal in both worlds carries no hint.
+    expect(engine.view(fake, "white").moves!.find((m) => m.id === "g1f3")!.tag).toBeUndefined();
   });
 
   it("en passant is offered when the double step might be real, and works only if it was", () => {
