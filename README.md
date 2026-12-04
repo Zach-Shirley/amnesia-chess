@@ -4,7 +4,7 @@ Chess where you forget your opponent's last move. Every turn, each player makes 
 
 **Live:** https://amnesia-chess.vercel.app
 
-**Status:** v1.1 (2026-12-03). Full rules, a bot that plays from the same limited memory you have, pass-and-play with a hand-over screen, phone layout, and "Call it" guessing with sound.
+**Status:** v1.2 (2026-12-04). Full rules, a bot that plays from the same limited memory you have, pass-and-play with a hand-over screen, phone layout, and "Call it" guessing with sound.
 
 ![A turn: real move, decoy, the bot's two ghosts, a guess and the reveal](docs/screenshots/hero.gif)
 
@@ -38,7 +38,7 @@ The source video is 25 seconds long, so several details were decided here. Each 
 - **Timing:** one-turn delay. Your opponent's earlier pair resolves when you commit your next move, and only their newest move is ever uncertain.
 - **Decoys:** must be legal in the position before the real move, must differ from it, and must not give check. They may use the same piece, a capture, castling or a different promotion piece.
 - **No decoy possible:** if every other move would give check, or there is only one legal move, the move is forced and shown openly.
-- **Illegal attempts:** moves are checked against the real board. An illegal one gets a generic "not legal in the real position" and costs nothing. En passant is offered whenever the double step might be real, and works only if it was.
+- **Illegal attempts:** moves are checked against the real board. An illegal one costs nothing: an amber "Rejected" alert with a knock sound says it was not legal in the real position, and what that proves. En passant is offered whenever the double step might be real, and works only if it was.
 - **Draws:** stalemate, threefold repetition, the fifty-move rule and insufficient material are all judged on the real board and announced at once.
 - **Undo** is off, because it would let you see a reveal and then take your move back.
 
@@ -51,6 +51,7 @@ The bot never reads the real board when it doesn't own the information.
 - **Fair coin.** The A/B label is a true random coin. An earlier version hashed the moves, and anyone reading this public source could have used that to identify the real move half the time.
 - **Same rejections as you.** An illegal attempt costs nothing, so the bot only considers moves that are legal in the real position. That is the same information a human gets by trying moves.
 - **Faster search.** Its search treats a decoy step as one forced step that costs no depth, because no decoy changes the board. Together with lazily computed move names, this made each searched move over 30 times cheaper to play. At equal time, the new Hard bot scored 7.5/8 against v1.0's Hard bot.
+- **Deeper search (v1.2).** A transposition table, killer moves, a history score and principal variation search let it search deeper in the same time. In an 8-game match at 0.4 s a move against the v1.1 search, it won 5, was ahead when the game was cut off in 1, and 2 ended level, with no losses.
 
 Levels: Easy searches 1 move with noise and occasional blunders, Medium 4 moves, and Hard as deep as 1.6 seconds allows.
 
@@ -90,6 +91,11 @@ The game was copied from the Foundry [chess starter](https://github.com/Zach-Shi
   - Pass & Play showed the hand-over cover each turn, the flipped board with only ghosts, and disabled undo.
   - There were no console errors. The deduction hint above came from its feedback.
 - **Phone width:** `node scripts/mobile-check.mjs <url> <outDir>` taps through turns at 375×812 with touch emulation, using "Call it" each turn. It had no console errors, and the screenshots were checked by eye.
+- **Second play-test (v1.2, 2026-12-04):** a Claude Haiku tester played the live site against Hard and Medium, at desktop and phone width. Its findings:
+  - It reported moves under an opponent's ghost being "silently dropped". In a local build, both the engine and real mouse clicks accepted and rejected those moves correctly. Another tester's clicks were landing in its tab at the time. The real problem was that a rejection was easy to miss: a line of small grey text, unchanged when a second move was rejected. A rejection now shows an amber alert that shakes and knocks every time.
+  - The "Call it" tally reset on reload. It is now saved with the game.
+  - On a phone, a dialog taller than the screen now scrolls inside the screen.
+  - The "+N" material badge now says what it measures.
 - **Not tested:** real phones and tablets, installing the app on iOS.
 
 ## Known limitations

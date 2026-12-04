@@ -12,6 +12,25 @@ type Result = { key: string; right: boolean; real: Label };
 
 const EMPTY: Tally = { right: 0, total: 0, streak: 0, best: 0 };
 
+// The tally survives a reload, like the game itself. It is cleared when a new game starts.
+type Stored = { guesses: Record<string, Label>; tallies: Record<Player, Tally>; heard: string[] };
+const STORE_KEY = "amnesia-chess:call-it:v1";
+function loadStored(): Stored | null {
+  try {
+    return JSON.parse(localStorage.getItem(STORE_KEY) ?? "null") as Stored | null;
+  } catch {
+    return null;
+  }
+}
+function saveStored(value: Stored | null) {
+  try {
+    if (value) localStorage.setItem(STORE_KEY, JSON.stringify(value));
+    else localStorage.removeItem(STORE_KEY);
+  } catch {
+    // Storage full or blocked: the tally just lasts until the page closes.
+  }
+}
+
 // Identifies a pair by what the viewer sees (the A and B moves), never by which one is real.
 function pairKey(pair: HiddenPair): string {
   const [a, b] = pair.realLabel === "A" ? [pair.real, pair.decoy] : [pair.decoy, pair.real];
@@ -21,10 +40,11 @@ function pairKey(pair: HiddenPair): string {
 
 export function CallItPanel({ state, viewer }: { state: GameState; viewer: Player | null }) {
   const extra = (state as GameState<AmnesiaExtra>).extra;
-  const [guesses, setGuesses] = useState<Record<string, Label>>({});
-  const [tallies, setTallies] = useState<Record<Player, Tally>>({ white: EMPTY, black: EMPTY });
+  const [stored] = useState(() => (state.moveLog.length ? loadStored() : null));
+  const [guesses, setGuesses] = useState<Record<string, Label>>(stored?.guesses ?? {});
+  const [tallies, setTallies] = useState<Record<Player, Tally>>(stored?.tallies ?? { white: EMPTY, black: EMPTY });
   const [result, setResult] = useState<Result | null>(null);
-  const heard = useRef(new Set<string>());
+  const heard = useRef(new Set<string>(stored?.heard ?? []));
 
   // The opponent's newest move, if this viewer may still guess it.
   const open =
@@ -42,8 +62,13 @@ export function CallItPanel({ state, viewer }: { state: GameState; viewer: Playe
       setTallies({ white: EMPTY, black: EMPTY });
       setResult(null);
       heard.current.clear();
+      saveStored(null);
     }
   }, [state.moveLog.length]);
+
+  useEffect(() => {
+    if (state.moveLog.length) saveStored({ guesses, tallies, heard: [...heard.current] });
+  }, [guesses, tallies, state.moveLog.length]);
 
   // New ghosts on the board: a soft whisper.
   useEffect(() => {

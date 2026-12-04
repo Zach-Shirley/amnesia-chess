@@ -253,3 +253,31 @@
     animation: none;
   }
 }
+
+/* A rejected move: loud enough to notice, replayed on every rejection. */
+.reject-alert {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 170, 60, 0.55);
+  border-radius: var(--r-md, 12px);
+  background: linear-gradient(180deg, rgba(255, 150, 40, 0.16), rgba(255, 120, 30, 0.08));
+  color: #ffd9a8;
+  font-size: 0.92rem;
+  line-height: 1.4;
+  animation: reject-shake 420ms ease both;
+}
+
+@keyframes reject-shake {
+  0% { transform: translateX(0); opacity: 0.4; }
+  20% { transform: translateX(-6px); opacity: 1; }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+  100% { transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reject-alert {
+    animation: none;
+  }
+}

@@ -47,6 +47,8 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
   // Pass-and-play with hidden information: the board stays covered until this player confirms.
   const [coverFor, setCoverFor] = useState<Player | null>(() => (hidden && !bot ? (resume?.at(-1) ?? null)?.currentPlayer ?? "white" : null));
   const [rejected, setRejected] = useState<string | null>(null);
+  // Counts rejections, so a second rejection in a row replays the alert instead of looking unchanged.
+  const [rejectCount, setRejectCount] = useState(0);
 
   const state = history[history.length - 1];
   const playing = state.status.phase === "playing";
@@ -128,7 +130,9 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
     if (!play(move.id)) {
       // A hidden-information variant may say what the rejection proves ("so A was not real").
       const hint = move.tag?.startsWith("reject-hint:") ? ` ${move.tag.slice("reject-hint:".length)}` : "";
-      setRejected(`That move is not legal in the real position.${hint} Try another.`);
+      setRejected(`Rejected: that move is not legal in the real position.${hint} Try another.`);
+      setRejectCount((count) => count + 1);
+      playSound("reject");
       setSelectedPieceId(null);
       setPromotion(null);
     }
@@ -193,7 +197,7 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
     ? "The bot is thinking..."
     : coverFor
       ? `Hand the device to ${playerName(coverFor)}.`
-      : rejected ?? (state.status.message === turnTitle ? (humanPlayer ? "Your move. Select a piece." : "Select a piece to make a move.") : state.status.message);
+      : (state.status.message === turnTitle ? (humanPlayer ? "Your move. Select a piece." : "Select a piece to make a move.") : state.status.message);
   // Undo is off with hidden information: in pass-and-play it would show the other player's moves,
   // and against the bot it would let you see a reveal and take your move back.
   const canUndo =
@@ -285,6 +289,11 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
               ) : null
             }
           />
+          {rejected && humanTurn ? (
+            <p className="reject-alert" role="alert" key={rejectCount}>
+              {rejected}
+            </p>
+          ) : null}
 
           {view.notice && coverFor === null ? <p className="view-notice">{view.notice}</p> : null}
           {variantPanel && coverFor === null ? <div className="variant-panel">{variantPanel}</div> : null}
