@@ -55,6 +55,14 @@ The bot never reads the real board when it doesn't own the information.
 
 Levels: Easy searches 1 move with noise and occasional blunders, Medium 4 moves, and Hard as deep as 1.6 seconds allows.
 
+## Move list, review and polish (v1.3)
+
+- **Review any move.** Click a move in the list, or use the ← and → keys, to see the board as it stood then. Escape or "Back to the game" returns to the live position. You can't move while looking back.
+- **Undo stays off** in Amnesia (see Rule decisions). Reviewing past moves is safe, because it only shows what you saw at the time.
+- **Rules overlay.** The rules open by themselves on your first visit. After that, press ? or tap Rules.
+- **Captured pieces.** Each player bar shows the pieces captured so far.
+- **Sound and motion.** There are soft clicks for picking up a piece and for undo, and the newest move and freshly captured pieces animate in. All motion respects reduced-motion settings.
+
 ## Run it locally
 
 ```powershell

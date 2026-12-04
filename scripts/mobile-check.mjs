@@ -8,6 +8,8 @@ const out = process.argv[3] ?? ".";
 const browser = await chromium.launch();
 const context = await browser.newContext({ ...devices["iPhone 13"], viewport: { width: 375, height: 812 } });
 const page = await context.newPage();
+// Skip the rules that open on a first visit.
+await page.addInitScript(() => localStorage.setItem("amnesia-chess:rules-seen", "1"));
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
 page.on("console", (message) => message.type() === "error" && errors.push(message.text()));

@@ -5,6 +5,8 @@ const [url, out] = process.argv.slice(2);
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1180, height: 760 }, recordVideo: { dir: out, size: { width: 1180, height: 760 } } });
 const page = await context.newPage();
+// Skip the rules that open on a first visit.
+await page.addInitScript(() => localStorage.setItem("amnesia-chess:rules-seen", "1"));
 const t00 = Date.now();
 await page.goto(url);
 await page.evaluate(() => localStorage.clear());

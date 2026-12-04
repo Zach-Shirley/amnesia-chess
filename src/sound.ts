@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from "react";
 import { engine } from "./game";
 
-export type SoundName = "move" | "capture" | "check" | "promote" | "win" | "lose" | "draw" | "ghost" | "reveal" | "called" | "fooled" | "reject";
+export type SoundName = "move" | "capture" | "check" | "promote" | "win" | "lose" | "draw" | "ghost" | "reveal" | "called" | "fooled" | "reject" | "select" | "undo";
 
 const STORAGE_KEY = `${engine.variant.id}:muted`;
 let muted = readMuted();
@@ -146,6 +146,13 @@ export function playSound(name: SoundName) {
     // A dull double knock: "no".
     tock(ctx, now, 110, 0.24);
     tock(ctx, now + 0.11, 95, 0.22);
+  }
+  // Picking up a piece or stepping through the move list: a tiny, high tick.
+  if (name === "select") tock(ctx, now, 520, 0.07);
+  // Taking a move back: two soft falling tocks.
+  if (name === "undo") {
+    tock(ctx, now, 260, 0.12);
+    tock(ctx, now + 0.07, 200, 0.1);
   }
   if (name === "lose") [392, 330, 262].forEach((f, i) => note(ctx, now + i * 0.16, f, 0.55, 0.07));
 }
