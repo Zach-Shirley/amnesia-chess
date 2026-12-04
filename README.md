@@ -57,11 +57,12 @@ Levels: Easy searches 1 move with noise and occasional blunders, Medium 4 moves,
 
 ## Move list, review and polish (v1.3)
 
-- **Review any move.** Click a move in the list, or use the ← and → keys, to see the board as it stood then. Escape or "Back to the game" returns to the live position. You can't move while looking back.
+- **Review any move.** Click a move in the list, or use the ← and → keys (each step is one move by one side), to see the board as it stood then. Escape or "Back to the game" returns to the live position. You can't move while looking back.
 - **Undo stays off** in Amnesia (see Rule decisions). Reviewing past moves is safe, because it only shows what you saw at the time.
 - **Rules overlay.** The rules open by themselves on your first visit. After that, press ? or tap Rules.
 - **Captured pieces.** Each player bar shows the pieces captured so far.
 - **Sound and motion.** There are soft clicks for picking up a piece and for undo, and the newest move and freshly captured pieces animate in. All motion respects reduced-motion settings.
+- **Final play-test (v1.3, 2026-12-04):** a Claude Haiku tester played the GitHub Pages build. It confirmed the first-game rules overlay and that undo stays off. The local check covered review against the hidden view. The "?" key now also works when it arrives as Shift+/.
 
 ## Run it locally
 
