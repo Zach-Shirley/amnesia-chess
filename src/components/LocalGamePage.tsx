@@ -497,6 +497,8 @@ export function LocalGamePage({ onExit, bot, resume }: LocalGamePageProps) {
         <GameOverDialog
           state={state}
           you={humanPlayer}
+          hintsUsed={hintsUsed}
+          onReview={() => setReview(0)}
           actions={[
             { label: "Play again", onClick: resetBoard },
             { label: "Main menu", onClick: onExit }
