@@ -29,7 +29,7 @@ When the game ends, the move list reveals every real move and, in brackets, ever
 
 **Call it (optional):** before your move, tap **A** or **B** to guess which ghost is real. At the reveal you hear whether you called it, and the panel keeps your hit rate and best streak.
 
-Modes: **Play a Bot** (Easy, Medium, Hard, as either colour) or **Pass & Play** on one device. Pass & Play covers the board between turns, so each player's real choice stays hidden.
+Modes: **Play a Bot** (Easy, Medium, Hard, Expert, as either colour) or **Pass & Play** on one device. Pass & Play covers the board between turns, so each player's real choice stays hidden.
 
 ## Rule decisions
 
@@ -63,6 +63,11 @@ Levels: Easy searches 1 move with noise and occasional blunders, Medium 4 moves,
 - **Captured pieces.** Each player bar shows the pieces captured so far.
 - **Sound and motion.** There are soft clicks for picking up a piece and for undo, and the newest move and freshly captured pieces animate in. All motion respects reduced-motion settings.
 - **Final play-test (v1.3, 2026-12-04):** a Claude Haiku tester played the GitHub Pages build. It confirmed the first-game rules overlay and that undo stays off. The local check covered review against the hidden view. The "?" key now also works when it arrives as Shift+/.
+
+## Hints and Expert (v1.4)
+
+- **Hint** (button or H) asks the Hard bot for a move and marks it with a teal ring on the piece and a pulsing target. The status line names the move, and the button counts how many hints you've used. It works from what you remember, not the true board. During the decoy step it suggests a convincing decoy instead. Like a free rejected attempt, it never suggests a move the real board would refuse.
+- **Expert** is a fourth bot level. It thinks about three seconds a move and searches deeper than Hard. The difficulty picker is now a 2×2 grid.
 
 ## Run it locally
 

@@ -5,12 +5,13 @@
 // and new win conditions all work without touching this file.
 import type { Engine, GameState, Move, MoveGenOptions, Player, TurnAction } from "./engine";
 
-export type BotLevel = "easy" | "medium" | "hard";
+export type BotLevel = "easy" | "medium" | "hard" | "expert";
 
 export const BOT_LEVELS: Record<BotLevel, { label: string; description: string }> = {
   easy: { label: "Easy", description: "Learning the ropes. Misses things." },
   medium: { label: "Medium", description: "Looks a few moves ahead." },
-  hard: { label: "Hard", description: "Thinks deep. Punishes mistakes." }
+  hard: { label: "Hard", description: "Thinks deep. Punishes mistakes." },
+  expert: { label: "Expert", description: "Takes its time and searches deepest." }
 };
 
 type LevelSettings = {
@@ -25,7 +26,8 @@ type LevelSettings = {
 export const LEVEL_SETTINGS: Record<BotLevel, LevelSettings> = {
   easy: { maxDepth: 1, timeLimitMs: 300, noise: 90, blunderChance: 0.15 },
   medium: { maxDepth: 4, timeLimitMs: 800, noise: 20, blunderChance: 0.02 },
-  hard: { maxDepth: 12, timeLimitMs: 1600, noise: 0, blunderChance: 0 }
+  hard: { maxDepth: 12, timeLimitMs: 1600, noise: 0, blunderChance: 0 },
+  expert: { maxDepth: 20, timeLimitMs: 3200, noise: 0, blunderChance: 0 }
 };
 
 const WIN_SCORE = 100_000;
