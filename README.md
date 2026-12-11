@@ -70,6 +70,12 @@ Levels: Easy searches 1 move with noise and occasional blunders, Medium 4 moves,
 - **Expert** is a fourth bot level. It thinks about three seconds a move and searches deeper than Hard. The difficulty picker is now a 2×2 grid.
 - **Live play-test (v1.4, 2026-12-04):** a Claude Haiku tester played eight turns against Expert on the live site. Move hints, decoy hints, the H key and move review worked, with no console errors. It saw the same decoy suggested on consecutive turns.
 
+## v1.6
+
+- On phones, a long row of captured pieces no longer stretches the page past the screen (it pushed the result buttons out of reach).
+- Long games keep saving: the saved game is several times smaller, so it no longer outgrows the browser's storage.
+- The result counts turns, not decoys, as moves.
+
 ## Quality pass (v1.5)
 
 - **After the game:** the result shows moves played, hints used and pieces lost, and **Review game** steps through it from the start. The review controls have ‹ › buttons for phones and no longer cover the board.
