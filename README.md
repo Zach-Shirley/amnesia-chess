@@ -62,13 +62,20 @@ Levels: Easy searches 1 move with noise and occasional blunders, Medium 4 moves,
 - **Rules overlay.** The rules open by themselves on your first visit. After that, press ? or tap Rules.
 - **Captured pieces.** Each player bar shows the pieces captured so far.
 - **Sound and motion.** There are soft clicks for picking up a piece and for undo, and the newest move and freshly captured pieces animate in. All motion respects reduced-motion settings.
-- **Final play-test (v1.3, 2026-12-04):** a Claude Haiku tester played the GitHub Pages build. It confirmed the first-game rules overlay and that undo stays off. The local check covered review against the hidden view. The "?" key now also works when it arrives as Shift+/.
+- **Final play-test (v1.3, 2026-12-04):** a Claude Haiku tester played the GitHub Pages build. It confirmed the first-game rules overlay and that undo stays off. It did not reach moves, review or Pass & Play. The "?" key now also works when it arrives as Shift+/.
 
 ## Hints and Expert (v1.4)
 
 - **Hint** (button or H) asks the Hard bot for a move and marks it with a teal ring on the piece and a pulsing target. The status line names the move, and the button counts how many hints you've used. It works from what you remember, not the true board. During the decoy step it suggests a convincing decoy instead. Like a free rejected attempt, it never suggests a move the real board would refuse.
 - **Expert** is a fourth bot level. It thinks about three seconds a move and searches deeper than Hard. The difficulty picker is now a 2×2 grid.
-- **Live play-test (v1.4, 2026-12-04):** Claude Haiku testers played the GitHub Pages build against Expert. Hints appeared within about four seconds, every hinted move was accepted, the H key and the disabled state during the bot's turn and review both worked, Expert replied in under three seconds, and the console stayed clean. They found no bugs.
+- **Live play-test (v1.4, 2026-12-04):** a Claude Haiku tester played eight turns against Expert on the live site. Move hints, decoy hints, the H key and move review worked, with no console errors. It saw the same decoy suggested on consecutive turns.
+
+## Quality pass (v1.5)
+
+- **After the game:** the result shows moves played, hints used and pieces lost, and **Review game** steps through it from the start. The review controls have ‹ › buttons for phones and no longer cover the board.
+- **Phones held sideways:** the board fits the screen with the panel beside it, and the rules and result scroll with **Got it** always in reach. Before this, the first-game rules ran off a sideways phone and could not be closed by tapping.
+- **Saves:** the browser's Back and Forward return to your game, and the hint count survives a reload.
+- **Fixes:** opening the rules after a game no longer brings the result back, and a bot worker that fails to load no longer hangs the game.
 
 ## Run it locally
 
